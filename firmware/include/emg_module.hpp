@@ -2,7 +2,6 @@
 
 #include <Arduino.h>
 #include <stdint.h>
-#include <vector>
 
 namespace emg {
 
@@ -25,6 +24,7 @@ class EMGModule {
     public:
         //constructor
         explicit EMGModule(MainPins_t mainPins, SPIPins_t spiPins);
+        ~EMGModule();
 
         //init and setup
         void initModule();
@@ -53,6 +53,9 @@ class EMGModule {
         void emgExec();
 
     private:
+        //buffer helpers
+        static void resizeBuffer(uint16_t*& buffer, size_t& currentCount, size_t newCount);
+
         //pins
         MainPins_t mainPins_;
         SPIPins_t spiPins_;
@@ -70,12 +73,12 @@ class EMGModule {
         bool calibrationMode_ = false;
         uint16_t baselineWindowSeconds_ = 5;
         size_t baselineSampleCount_; // computed from window * rate
-        std::vector<uint16_t> baselineSamples_;
+        uint16_t* baselineSamples_ = nullptr;
 
         //processing --- add more later
         uint16_t movingAverageWindowSeconds_ = 1;
         size_t movingAverageSampleCount_; // computed from window * rate
-        std::vector<uint16_t> movingAverageSamples_;
+        uint16_t* movingAverageSamples_ = nullptr;
 
         // acquisition
         uint16_t rawEMG_ = 0;

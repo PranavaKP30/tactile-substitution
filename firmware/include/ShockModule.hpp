@@ -15,7 +15,7 @@ struct Pins_t {
   uint8_t electrodeNegPin;
 #if defined(ARDUINO_ARCH_ESP32)
   // ESP32 LEDC PWM channel.
-  uint8_t ledcChannel = 0;
+  uint8_t ledcChannel;
 #endif
 };
 

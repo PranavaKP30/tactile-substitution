@@ -12,11 +12,21 @@ EMGModule::EMGModule(MainPins_t mainPins, SPIPins_t spiPins) :
     spiPins_(spiPins) {
 }
 
+//destructor
+EMGModule::~EMGModule() {
+    delete[] baselineSamples_;
+    delete[] movingAverageSamples_;
+}
+
 //init and setup
 void EMGModule::initModule() {
 }
 
 void EMGModule::setupSPI() {
+}
+
+//buffer helpers
+void EMGModule::resizeBuffer(uint16_t*& buffer, size_t& currentCount, size_t newCount) {
 }
 
 //setters --- add more processing setters later
