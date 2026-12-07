@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Stream a TENS stimulation .txt file to the stimulator board over USB serial.
+"""Stream a TENS stimulation paradime to the stimulator board over USB serial.
 
-Each row of the file is one stimulus (1 ms apart on the board):
+Paradimes are .txt files in tools/paradimes/. Each row of a file is one stimulus (1 ms apart on the board):
     <+ electrode> <- electrode>
     -40 40
     33 -33
 
 Usage:
-    python tools/stream_stim.py src/paradimes/alternateSignNoise.txt
-    python tools/stream_stim.py myfile.txt --port /dev/cu.usbserial-0001
+    python tools/stream_stim.py                      (choose from a list)
+    python tools/stream_stim.py alternateSignNoise   (choose by name)
+    python tools/stream_stim.py alternateSignNoise --port /dev/cu.usbserial-0001
 
 Press Ctrl+C to stop stimulation immediately.
 
@@ -19,6 +20,7 @@ import argparse
 import struct
 import sys
 import time
+from pathlib import Path
 
 import serial
 from serial.tools import list_ports
@@ -26,6 +28,32 @@ from serial.tools import list_ports
 DEFAULT_BAUD = 921600  # Must match kBaud in src/main.cpp.
 ROW_PERIOD_S = 0.001
 INT16_MIN, INT16_MAX = -32768, 32767
+PARADIME_DIR = Path(__file__).resolve().parent / "paradimes"
+
+
+def select_paradime(name=None):
+    """Return the path of the named paradime, or ask the user to choose one."""
+    paradimes = {p.stem: p for p in sorted(PARADIME_DIR.glob("*.txt"))}
+    if not paradimes:
+        sys.exit(f"No .txt paradimes found in {PARADIME_DIR}")
+    names = list(paradimes)
+
+    if name is not None:
+        path = paradimes.get(name.removesuffix(".txt"))
+        if path is None:
+            sys.exit(f"Unknown paradime {name!r}. Available:\n  " + "\n  ".join(names))
+        return path
+
+    print("Paradimes:")
+    for i, n in enumerate(names, 1):
+        print(f"  {i}. {n}")
+    try:
+        choice = input("Select a number: ").strip()
+    except (EOFError, KeyboardInterrupt):
+        sys.exit("\nNo paradime selected.")
+    if not choice.isdecimal() or not 1 <= int(choice) <= len(names):
+        sys.exit(f"Invalid selection: {choice!r}")
+    return paradimes[names[int(choice) - 1]]
 
 
 def load_rows(path):
@@ -116,14 +144,15 @@ class Board:
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("file", help="stimulation .txt file to play")
+    ap.add_argument("paradime", nargs="?", help="name of a paradime in tools/paradimes (omit to choose from a list)")
     ap.add_argument("--port", help="serial port (auto-detected if only one board is plugged in)")
     ap.add_argument("--baud", type=int, default=DEFAULT_BAUD)
     args = ap.parse_args()
 
-    packets = load_rows(args.file)
+    path = select_paradime(args.paradime)
+    packets = load_rows(path)
     total = len(packets)
-    print(f"Loaded {total} rows from {args.file} ({total * ROW_PERIOD_S:.1f} s of stimulation)")
+    print(f"Loaded {total} rows from {path.name} ({total * ROW_PERIOD_S:.1f} s of stimulation)")
 
     board = Board(args.port or pick_port(), args.baud)
     window, ack_every = board.handshake()
